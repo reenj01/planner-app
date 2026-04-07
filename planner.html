@@ -1,0 +1,809 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Planner</title>
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@300;400;500;600&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet" />
+
+<style>
+  /* ── Reset & Base ── */
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { height: 100%; font-family: 'DM Sans', -apple-system, sans-serif; background: #fafafa; color: #1a1a1a; }
+  input, button, textarea { font-family: inherit; }
+  input, textarea { outline: none; border: none; background: transparent; }
+  input::placeholder, textarea::placeholder { color: #ccc; }
+  button { cursor: pointer; border: none; background: none; }
+  ::-webkit-scrollbar { width: 4px; height: 4px; }
+  ::-webkit-scrollbar-track { background: transparent; }
+  ::-webkit-scrollbar-thumb { background: #ddd; border-radius: 2px; }
+
+  /* ── Layout ── */
+  #app { display: flex; flex-direction: column; height: 100vh; overflow: hidden; }
+
+  /* ── Header ── */
+  .header {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 10px 20px; background: white;
+    border-bottom: 1px solid #e8e8e8;
+    flex-shrink: 0; z-index: 100; position: relative;
+  }
+  .header-left { display: flex; align-items: center; gap: 14px; }
+  .logo { font-weight: 600; font-size: 14px; letter-spacing: -0.3px; color: #1a1a1a; }
+  .view-tabs { display: flex; gap: 2px; background: #f0f0f0; border-radius: 22px; padding: 3px; }
+  .view-tab {
+    padding: 5px 14px; border-radius: 20px; font-size: 12px; font-weight: 500;
+    color: #999; border: none; background: transparent; transition: all 0.15s;
+  }
+  .view-tab.active { background: #a78bfa; color: white; }
+  .view-tab:hover:not(.active) { background: #eee; color: #333; }
+
+  .header-center { display: flex; align-items: center; gap: 6px; }
+  .nav-btn {
+    border: none; background: none; font-size: 18px; color: #999;
+    padding: 4px 8px; border-radius: 6px; transition: all 0.12s; line-height: 1;
+  }
+  .nav-btn:hover { background: #f0f0f0; color: #333; }
+  .period-label { font-size: 16px; font-weight: 500; color: #333; min-width: 175px; text-align: center; }
+  .today-btn {
+    border: 1px solid #e0e0e0; background: white; padding: 4px 12px;
+    border-radius: 6px; font-size: 12px; color: #666; font-weight: 500; transition: all 0.12s;
+  }
+  .today-btn:hover { background: #f5f5f5; }
+  .header-right { min-width: 120px; }
+
+  /* ── Important Dates Bar ── */
+  .imp-bar {
+    display: flex; align-items: flex-start; gap: 12px;
+    padding: 10px 16px 12px; background: white;
+    border-bottom: 2px solid #e8e8e8; flex-shrink: 0;
+  }
+  .imp-bar-label {
+    display: flex; align-items: center; gap: 5px;
+    font-size: 13px; font-weight: 600; letter-spacing: 0.08em;
+    text-transform: uppercase; color: #bbb; white-space: nowrap;
+    padding-top: 7px; flex-shrink: 0;
+  }
+  .imp-items-grid {
+    flex: 1;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    gap: 6px 10px;
+  }
+  .imp-chip {
+    display: flex; align-items: center; gap: 6px;
+    padding: 5px 8px; background: #faf5ff;
+    border: 1px solid #e9d5ff; border-radius: 7px;
+    width: fit-content;
+    max-width: none;
+  }
+  .imp-chip-date {
+    width: 46px; font-size: 11px; color: #8b5cf6;
+    font-weight: 600; font-family: 'DM Mono', monospace; flex-shrink: 0;
+  }
+  .imp-sep { color: #d8b4fe; font-size: 10px; flex-shrink: 0; }
+  .imp-chip-text { flex: 0 0 auto; font-size: 12px; color: #444; min-width: 120px; width: 120px; }
+  .imp-del {
+    opacity: 0; font-size: 14px; color: #ccc; padding: 0 2px;
+    line-height: 1; flex-shrink: 0; transition: opacity 0.12s;
+  }
+  .imp-chip:hover .imp-del { opacity: 1; }
+  .imp-del:hover { color: #999; }
+  .imp-add-btn {
+    display: flex; align-items: center; gap: 4px;
+    padding: 5px 10px; background: none;
+    border: 1px dashed #e0e0e0; border-radius: 7px;
+    font-size: 14px; color: #ccc; text-align: left;
+    transition: all 0.12s;
+  }
+  .imp-add-btn:hover { border-color: #a78bfa; color: #8b5cf6; background: #faf5ff; }
+
+  /* ── Weekly View ── */
+  .weekly-view { flex: 1; overflow: hidden; display: flex; flex-direction: column; }
+  .days-grid {
+    display: grid; grid-template-columns: repeat(7, 1fr);
+    flex: 1; overflow: hidden;
+  }
+  .day-col {
+    display: flex; flex-direction: column;
+    border-right: 1px solid #e8e8e8; overflow: hidden;
+    transition: background 0.1s; min-width: 0;
+  }
+  .day-col:last-child { border-right: none; }
+  .day-col:hover { background: #f8f8f8; }
+
+  .day-header {
+    padding: 11px 12px 9px; border-bottom: 1px solid #f0f0f0;
+    background: white; flex-shrink: 0;
+    display: flex; align-items: baseline; gap: 6px;
+  }
+  .day-name {
+    font-size: 13px; font-weight: 600; letter-spacing: 0.06em;
+    text-transform: uppercase; color: #bbb;
+  }
+  .day-num { font-size: 24px; font-weight: 300; color: #ccc; line-height: 1; }
+  .day-col.today .day-name { color: #8b5cf6; }
+  .day-col.today .day-num { color: #1a1a1a; }
+  .today-badge {
+    font-size: 12px; background: #a78bfa; color: white;
+    border-radius: 10px; padding: 1px 6px; font-weight: 600;
+  }
+
+  .day-body { flex: 1; overflow-y: auto; display: flex; flex-direction: column; }
+
+  /* Tasks section */
+  .tasks-section {
+    padding: 8px 10px; border-bottom: 1px solid #f5f5f5; min-height: 76px;
+  }
+  .section-label-row {
+    display: flex; align-items: center; justify-content: space-between; margin-bottom: 5px;
+  }
+  .section-label {
+    font-size: 12px; font-weight: 600; letter-spacing: 0.08em;
+    text-transform: uppercase; color: #b0b0b0;
+  }
+  .section-add-btn {
+    opacity: 0; font-size: 18px; color: #bbb; padding: 2px 4px;
+    border-radius: 3px; line-height: 1; transition: opacity 0.15s;
+  }
+  .due-section:hover .section-add-btn,
+  .tasks-section:hover .section-add-btn,
+  .schedule-section:hover .section-add-btn { opacity: 1; }
+  .section-add-btn:hover { color: #555; background: #eee; }
+
+  .task-row { display: flex; align-items: flex-start; gap: 5px; margin-bottom: 3px; }
+  .checkbox {
+    width: 13px; height: 13px; border-radius: 3px; border: 1.5px solid #ddd;
+    background: white; flex-shrink: 0; margin-top: 2px;
+    display: flex; align-items: center; justify-content: center;
+    cursor: pointer; transition: all 0.15s; position: relative;
+  }
+  .checkbox.checked { background: #a78bfa; border-color: #a78bfa; }
+  .checkbox.checked::after {
+    content: ''; position: absolute;
+    left: 2px; top: -1px; width: 5px; height: 8px;
+    border: 1.5px solid white; border-top: none; border-left: none;
+    transform: rotate(45deg);
+  }
+  .task-input {
+    flex: 1; font-size: 15px; color: #333; line-height: 1.4; padding: 1px 0;
+    min-width: 0; width: 100%; max-width: 100%;
+    min-height: 22px; resize: none; overflow: hidden;
+    white-space: pre-wrap; overflow-wrap: anywhere; display: block;
+  }
+  .due-section .task-input { color: #dc2626; }
+  .due-section .task-input.done { color: #fca5a5; }
+  .task-input.done { text-decoration: line-through; color: #bbb; }
+  .task-empty-hint { font-size: 14px; color: #ddd; cursor: pointer; padding-left: 2px; }
+
+  /* Schedule section */
+  .schedule-section { padding: 8px 10px; flex: 1; }
+  .slot-row {
+    display: flex; align-items: center; gap: 5px;
+    margin-bottom: 4px; padding-bottom: 4px; border-bottom: 1px solid #f8f8f8;
+  }
+  .time-input {
+    width: 44px; font-size: 14px; color: #aaa;
+    font-family: 'DM Mono', monospace; flex-shrink: 0;
+  }
+  .slot-text {
+    flex: 1; font-size: 15px; color: #333;
+    min-width: 0; width: 100%; max-width: 100%;
+    min-height: 22px; resize: none; overflow: hidden;
+    white-space: pre-wrap; overflow-wrap: anywhere; display: block;
+  }
+  .slot-text.done, .time-input.done { text-decoration: line-through; color: #bbb; }
+  .slot-del {
+    opacity: 0; font-size: 17px; color: #ccc; padding: 0 2px;
+    line-height: 1; flex-shrink: 0; transition: opacity 0.12s;
+  }
+  .slot-row:hover .slot-del { opacity: 1; }
+  .slot-del:hover { color: #999; }
+  .task-row .task-del {
+    opacity: 0; font-size: 17px; color: #ccc; padding: 0 2px;
+    line-height: 1; flex-shrink: 0; transition: opacity 0.12s;
+  }
+  .task-row:hover .task-del { opacity: 1; }
+  .task-del:hover { color: #999; }
+  .slot-empty-hint { font-size: 14px; color: #ddd; cursor: pointer; }
+
+  /* ── Monthly View ── */
+  .monthly-view { flex: 1; overflow: hidden; display: flex; flex-direction: column; }
+  .month-dow-header {
+    display: grid; grid-template-columns: repeat(7, 1fr);
+    border-bottom: 1px solid #e8e8e8; background: white; flex-shrink: 0;
+  }
+  .month-dow-cell {
+    padding: 8px 12px; font-size: 11px; font-weight: 600;
+    color: #ccc; letter-spacing: 0.06em; text-transform: uppercase;
+  }
+  .month-body { flex: 1; overflow-y: auto; }
+  .month-week-row {
+    display: grid; grid-template-columns: repeat(7, 1fr);
+    border-bottom: 1px solid #e8e8e8; min-height: 110px;
+  }
+  .month-day-cell {
+    border-right: 1px solid #e8e8e8; padding: 8px 10px;
+    transition: background 0.1s; background: white;
+  }
+  .month-day-cell:last-child { border-right: none; }
+  .month-day-cell:hover { background: #fcf8ff; }
+  .month-day-cell.empty { background: #fafafa; }
+  .month-day-cell.is-today { background: #fdf7ff; }
+  .month-day-num {
+    font-size: 13px; font-weight: 400; color: #1a1a1a;
+    display: inline-flex; align-items: center; justify-content: center;
+    width: 24px; height: 24px; border-radius: 50%; margin-bottom: 4px;
+  }
+  .month-day-cell.is-today .month-day-num {
+    background: #f3e8ff; color: #8b5cf6; font-weight: 600;
+  }
+  .month-task-chip {
+    font-size: 11px; color: #555; background: none;
+    border-radius: 3px; padding: 2px 5px; margin-bottom: 2px;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+  .month-more { font-size: 10px; color: #bbb; margin-top: 2px; }
+
+  /* ── Responsive Weekly Grid ── */
+  @media (max-width: 1200px) {
+    .weekly-view { overflow-y: auto; }
+    .days-grid {
+      grid-template-columns: repeat(12, minmax(0, 1fr));
+      grid-auto-rows: minmax(280px, 1fr);
+      overflow: visible;
+    }
+    .day-col {
+      grid-column: span 3;
+      border-bottom: 1px solid #e8e8e8;
+      min-height: 280px;
+      border-right: 1px solid #e8e8e8;
+    }
+    .day-col:nth-child(1),
+    .day-col:nth-child(2),
+    .day-col:nth-child(3) {
+      grid-column: span 4;
+    }
+    .day-col:nth-child(3),
+    .day-col:nth-child(7) { border-right: none; }
+    .day-col:nth-child(n+4) { border-bottom: none; }
+  }
+</style>
+</head>
+<body>
+<div id="app"></div>
+
+<script>
+// ── Helpers ──────────────────────────────────────────────────────────────────
+const DAYS     = ["Mon","Tue","Wed","Thu","Fri","Sat","Sun"];
+const FULL_DAYS= ["Monday","Tuesday","Wednesday","Thursday","Friday","Saturday","Sunday"];
+const MONTHS   = ["January","February","March","April","May","June","July","August","September","October","November","December"];
+
+function getWeekStart(date) {
+  const d = new Date(date);
+  const day = d.getDay();
+  d.setDate(d.getDate() - day + (day === 0 ? -6 : 1));
+  d.setHours(0,0,0,0);
+  return d;
+}
+function fmtDate(date) {
+  return `${date.getFullYear()}-${String(date.getMonth()+1).padStart(2,'0')}-${String(date.getDate()).padStart(2,'0')}`;
+}
+function weekKey(ws) { return `planner_week_${fmtDate(ws)}`; }
+function uid() { return `id_${Date.now()}_${Math.random().toString(36).slice(2)}`; }
+
+// ── Storage ──────────────────────────────────────────────────────────────────
+function loadAll() {
+  const all = {};
+  for (let i = 0; i < localStorage.length; i++) {
+    const k = localStorage.key(i);
+    if (k && k.startsWith('planner_')) {
+      try { all[k] = JSON.parse(localStorage.getItem(k)); } catch {}
+    }
+  }
+  return all;
+}
+function saveKey(key, val) {
+  localStorage.setItem(key, JSON.stringify(val));
+}
+
+// ── State ────────────────────────────────────────────────────────────────────
+const state = {
+  view: 'weekly',
+  today: new Date(),
+  weekStart: getWeekStart(new Date()),
+  monthDate: new Date(),
+  data: loadAll(),
+};
+
+function getWeekData(ws) {
+  const k = weekKey(ws);
+  return state.data[k] || { importantDates: [], days: {} };
+}
+function getDayData(ws, dayKey) {
+  const wd = getWeekData(ws);
+  return wd.days[dayKey] || { dueItems: [], todos: [], timeSlots: [] };
+}
+function saveWeekData(ws, wd) {
+  const k = weekKey(ws);
+  state.data[k] = wd;
+  saveKey(k, wd);
+}
+
+// ── Render ───────────────────────────────────────────────────────────────────
+function render() {
+  const app = document.getElementById('app');
+  app.innerHTML = '';
+  app.appendChild(buildApp());
+}
+
+function buildApp() {
+  const frag = document.createDocumentFragment();
+  frag.appendChild(buildHeader());
+  if (state.view === 'weekly') {
+    frag.appendChild(buildImpBar());
+    frag.appendChild(buildWeeklyView());
+  } else {
+    frag.appendChild(buildMonthlyView());
+  }
+  return frag;
+}
+
+// ── Header ───────────────────────────────────────────────────────────────────
+function buildHeader() {
+  const ws = state.weekStart, md = state.monthDate;
+  const weekEnd = new Date(ws); weekEnd.setDate(weekEnd.getDate()+6);
+  const weekLabel = `${MONTHS[ws.getMonth()].slice(0,3)} ${ws.getDate()} – ${weekEnd.getDate()}, ${ws.getFullYear()}`;
+  const monthLabel = `${MONTHS[md.getMonth()]} ${md.getFullYear()}`;
+
+  const hdr = el('div', { className: 'header' });
+
+  // Left
+  const left = el('div', { className: 'header-left' });
+  left.appendChild(el('span', { className: 'logo', textContent: 'ireenj.obj' }));
+  const tabs = el('div', { className: 'view-tabs' });
+  ['weekly','monthly'].forEach(v => {
+    const btn = el('button', { className: `view-tab${state.view===v?' active':''}`, textContent: v==='weekly'?'Week':'Month' });
+    btn.addEventListener('click', () => { state.view = v; render(); });
+    tabs.appendChild(btn);
+  });
+  left.appendChild(tabs);
+  hdr.appendChild(left);
+
+  // Center
+  const center = el('div', { className: 'header-center' });
+  const prev = el('button', { className: 'nav-btn', textContent: '‹' });
+  prev.addEventListener('click', () => {
+    if (state.view==='weekly') { state.weekStart = new Date(ws.getTime()); state.weekStart.setDate(state.weekStart.getDate()-7); }
+    else { const d=new Date(md); d.setMonth(d.getMonth()-1); state.monthDate=d; }
+    render();
+  });
+  const next = el('button', { className: 'nav-btn', textContent: '›' });
+  next.addEventListener('click', () => {
+    if (state.view==='weekly') { state.weekStart = new Date(ws.getTime()); state.weekStart.setDate(state.weekStart.getDate()+7); }
+    else { const d=new Date(md); d.setMonth(d.getMonth()+1); state.monthDate=d; }
+    render();
+  });
+  const todayBtn = el('button', { className: 'today-btn', textContent: 'Today' });
+  todayBtn.addEventListener('click', () => {
+    if (state.view==='weekly') state.weekStart = getWeekStart(new Date());
+    else state.monthDate = new Date();
+    render();
+  });
+  const label = el('span', { className: 'period-label', textContent: state.view==='weekly' ? weekLabel : monthLabel });
+  center.append(prev, label, next, todayBtn);
+  hdr.appendChild(center);
+  hdr.appendChild(el('div', { className: 'header-right' }));
+  return hdr;
+}
+
+// ── Important Dates Bar ───────────────────────────────────────────────────────
+function buildImpBar() {
+  const ws = state.weekStart;
+  const wd = getWeekData(ws);
+  const items = wd.importantDates || [];
+
+  const bar = el('div', { className: 'imp-bar' });
+
+  const lbl = el('div', { className: 'imp-bar-label' });
+  lbl.textContent = '📌 Important';
+  bar.appendChild(lbl);
+
+  const grid = el('div', { className: 'imp-items-grid' });
+
+  items.forEach(item => {
+    const chip = el('div', { className: 'imp-chip' });
+
+    const dateInp = el('input', { className: 'imp-chip-date', value: item.date, placeholder: 'Date' });
+    dateInp.addEventListener('input', () => {
+      item.date = dateInp.value;
+      saveWeekData(ws, getWeekData(ws));
+      // live save without re-render
+      const fresh = getWeekData(ws);
+      fresh.importantDates = items;
+      saveWeekData(ws, fresh);
+    });
+
+    const sep = el('span', { className: 'imp-sep', textContent: '·' });
+
+    const textInp = el('input', { className: 'imp-chip-text', value: item.text, placeholder: "What's due?" });
+    autoSizeInput(textInp, 120);
+    textInp.addEventListener('input', () => {
+      autoSizeInput(textInp, 120);
+      item.text = textInp.value;
+      const fresh = getWeekData(ws);
+      fresh.importantDates = items;
+      saveWeekData(ws, fresh);
+    });
+
+    const del = el('button', { className: 'imp-del', textContent: '×' });
+    del.addEventListener('click', () => {
+      const fresh = getWeekData(ws);
+      fresh.importantDates = (fresh.importantDates||[]).filter(x => x.id !== item.id);
+      saveWeekData(ws, fresh);
+      render();
+    });
+
+    chip.append(dateInp, sep, textInp, del);
+    grid.appendChild(chip);
+  });
+
+  const addBtn = el('button', { className: 'imp-add-btn', textContent: '+ add notes' });
+  addBtn.addEventListener('click', () => {
+    const fresh = getWeekData(ws);
+    fresh.importantDates = [...(fresh.importantDates||[]), { id: uid(), date: '', text: '' }];
+    saveWeekData(ws, fresh);
+    render();
+  });
+  grid.appendChild(addBtn);
+  bar.appendChild(grid);
+  return bar;
+}
+
+// ── Weekly View ───────────────────────────────────────────────────────────────
+function buildWeeklyView() {
+  const ws = state.weekStart;
+  const wrapper = el('div', { className: 'weekly-view' });
+  const grid = el('div', { className: 'days-grid' });
+
+  DAYS.forEach((dayName, i) => {
+    const dateObj = new Date(ws);
+    dateObj.setDate(dateObj.getDate() + i);
+    const isToday = fmtDate(dateObj) === fmtDate(state.today);
+    grid.appendChild(buildDayCol(ws, dayName, dateObj, isToday));
+  });
+
+  wrapper.appendChild(grid);
+  return wrapper;
+}
+
+function buildDayCol(ws, dayName, dateObj, isToday) {
+  const col = el('div', { className: `day-col${isToday?' today':''}` });
+
+  // Header
+  const hdr = el('div', { className: 'day-header' });
+  hdr.appendChild(el('span', { className: 'day-name', textContent: dayName }));
+  hdr.appendChild(el('span', { className: 'day-num', textContent: dateObj.getDate() }));
+  if (isToday) hdr.appendChild(el('span', { className: 'today-badge', textContent: 'TODAY' }));
+  col.appendChild(hdr);
+
+  const body = el('div', { className: 'day-body' });
+
+  // Things Due
+  body.appendChild(buildDueSection(ws, dayName));
+  // Tasks
+  body.appendChild(buildTasksSection(ws, dayName));
+  // Schedule
+  body.appendChild(buildScheduleSection(ws, dayName));
+
+  col.appendChild(body);
+  return col;
+}
+
+function ensureDayData(fresh, dayName) {
+  if (!fresh.days) fresh.days = {};
+  if (!fresh.days[dayName]) fresh.days[dayName] = { dueItems: [], todos: [], timeSlots: [] };
+  if (!fresh.days[dayName].dueItems) fresh.days[dayName].dueItems = [];
+  if (!fresh.days[dayName].todos) fresh.days[dayName].todos = [];
+  if (!fresh.days[dayName].timeSlots) fresh.days[dayName].timeSlots = [];
+}
+
+function buildDueSection(ws, dayName) {
+  const sec = el('div', { className: 'tasks-section due-section' });
+  const labelRow = el('div', { className: 'section-label-row' });
+  labelRow.appendChild(el('span', { className: 'section-label', textContent: 'Things Due' }));
+  const addBtn = el('button', { className: 'section-add-btn', textContent: '+' });
+  labelRow.appendChild(addBtn);
+  sec.appendChild(labelRow);
+
+  function addDue() {
+    const fresh = getWeekData(ws);
+    ensureDayData(fresh, dayName);
+    fresh.days[dayName].dueItems.push({ id: uid(), text: '', done: false });
+    saveWeekData(ws, fresh);
+    renderDueSection(sec, ws, dayName);
+  }
+  addBtn.addEventListener('click', addDue);
+
+  renderDueSection(sec, ws, dayName);
+  return sec;
+}
+
+function renderDueSection(sec, ws, dayName) {
+  Array.from(sec.querySelectorAll('.task-row,.task-empty-hint')).forEach(e => e.remove());
+
+  const wd = getWeekData(ws);
+  const dayData = (wd.days && wd.days[dayName]) || { dueItems: [], todos: [], timeSlots: [] };
+  const dueItems = dayData.dueItems || [];
+
+  if (dueItems.length === 0) {
+    const hint = el('div', { className: 'task-empty-hint', textContent: '+ due item' });
+    hint.addEventListener('click', () => {
+      const fresh = getWeekData(ws);
+      ensureDayData(fresh, dayName);
+      fresh.days[dayName].dueItems.push({ id: uid(), text: '', done: false });
+      saveWeekData(ws, fresh);
+      renderDueSection(sec, ws, dayName);
+    });
+    sec.appendChild(hint);
+  } else {
+    dueItems.forEach(due => {
+      const row = el('div', { className: 'task-row' });
+      const cb = el('div', { className: `checkbox${due.done?' checked':''}` });
+      cb.addEventListener('click', () => {
+        const fresh = getWeekData(ws);
+        ensureDayData(fresh, dayName);
+        fresh.days[dayName].dueItems = fresh.days[dayName].dueItems.map(d => d.id===due.id ? {...d,done:!d.done} : d);
+        saveWeekData(ws, fresh);
+        renderDueSection(sec, ws, dayName);
+      });
+      const inp = el('textarea', { className: `task-input${due.done?' done':''}`, value: due.text, placeholder: 'Add due item…', rows: 1 });
+      autoGrowTextarea(inp);
+      inp.addEventListener('input', () => {
+        autoGrowTextarea(inp);
+        const fresh = getWeekData(ws);
+        ensureDayData(fresh, dayName);
+        fresh.days[dayName].dueItems = fresh.days[dayName].dueItems.map(d => d.id===due.id ? {...d,text:inp.value} : d);
+        saveWeekData(ws, fresh);
+      });
+      const del = el('button', { className: 'task-del', textContent: '×' });
+      del.addEventListener('click', () => {
+        const fresh = getWeekData(ws);
+        ensureDayData(fresh, dayName);
+        fresh.days[dayName].dueItems = fresh.days[dayName].dueItems.filter(d => d.id!==due.id);
+        saveWeekData(ws, fresh);
+        renderDueSection(sec, ws, dayName);
+      });
+      row.append(cb, inp, del);
+      sec.appendChild(row);
+    });
+  }
+}
+
+function buildTasksSection(ws, dayName) {
+  const sec = el('div', { className: 'tasks-section' });
+  const labelRow = el('div', { className: 'section-label-row' });
+  labelRow.appendChild(el('span', { className: 'section-label', textContent: 'Tasks' }));
+  const addBtn = el('button', { className: 'section-add-btn', textContent: '+' });
+  labelRow.appendChild(addBtn);
+  sec.appendChild(labelRow);
+
+  function addTask() {
+    const fresh = getWeekData(ws);
+    ensureDayData(fresh, dayName);
+    fresh.days[dayName].todos.push({ id: uid(), text: '', done: false });
+    saveWeekData(ws, fresh);
+    renderTasksSection(sec, ws, dayName);
+  }
+  addBtn.addEventListener('click', addTask);
+
+  renderTasksSection(sec, ws, dayName);
+  return sec;
+}
+
+function renderTasksSection(sec, ws, dayName) {
+  // Remove existing task rows and hints
+  Array.from(sec.querySelectorAll('.task-row,.task-empty-hint')).forEach(e => e.remove());
+
+  const wd = getWeekData(ws);
+  const dayData = (wd.days && wd.days[dayName]) || { dueItems: [], todos: [], timeSlots: [] };
+  const todos = dayData.todos || [];
+
+  if (todos.length === 0) {
+    const hint = el('div', { className: 'task-empty-hint', textContent: '+ task' });
+    hint.addEventListener('click', () => {
+      const fresh = getWeekData(ws);
+      ensureDayData(fresh, dayName);
+      fresh.days[dayName].todos.push({ id: uid(), text: '', done: false });
+      saveWeekData(ws, fresh);
+      renderTasksSection(sec, ws, dayName);
+    });
+    sec.appendChild(hint);
+  } else {
+    todos.forEach(todo => {
+      const row = el('div', { className: 'task-row' });
+      const cb = el('div', { className: `checkbox${todo.done?' checked':''}` });
+      cb.addEventListener('click', () => {
+        const fresh = getWeekData(ws);
+        ensureDayData(fresh, dayName);
+        fresh.days[dayName].todos = fresh.days[dayName].todos.map(t => t.id===todo.id ? {...t,done:!t.done} : t);
+        saveWeekData(ws, fresh);
+        renderTasksSection(sec, ws, dayName);
+      });
+      const inp = el('textarea', { className: `task-input${todo.done?' done':''}`, value: todo.text, placeholder: 'Add task…', rows: 1 });
+      autoGrowTextarea(inp);
+      inp.addEventListener('input', () => {
+        autoGrowTextarea(inp);
+        const fresh = getWeekData(ws);
+        ensureDayData(fresh, dayName);
+        fresh.days[dayName].todos = fresh.days[dayName].todos.map(t => t.id===todo.id ? {...t,text:inp.value} : t);
+        saveWeekData(ws, fresh);
+      });
+      const del = el('button', { className: 'task-del', textContent: '×' });
+      del.addEventListener('click', () => {
+        const fresh = getWeekData(ws);
+        ensureDayData(fresh, dayName);
+        fresh.days[dayName].todos = fresh.days[dayName].todos.filter(t => t.id!==todo.id);
+        saveWeekData(ws, fresh);
+        renderTasksSection(sec, ws, dayName);
+      });
+      row.append(cb, inp, del);
+      sec.appendChild(row);
+    });
+  }
+}
+
+function buildScheduleSection(ws, dayName) {
+  const sec = el('div', { className: 'schedule-section' });
+  const labelRow = el('div', { className: 'section-label-row' });
+  labelRow.appendChild(el('span', { className: 'section-label', textContent: 'Schedule' }));
+  const addBtn = el('button', { className: 'section-add-btn', textContent: '+' });
+  labelRow.appendChild(addBtn);
+  sec.appendChild(labelRow);
+
+  function addSlot() {
+    const fresh = getWeekData(ws);
+    ensureDayData(fresh, dayName);
+    fresh.days[dayName].timeSlots.push({ id: uid(), time: '', text: '', done: false });
+    saveWeekData(ws, fresh);
+    renderScheduleSection(sec, ws, dayName);
+  }
+  addBtn.addEventListener('click', addSlot);
+
+  renderScheduleSection(sec, ws, dayName);
+  return sec;
+}
+
+function renderScheduleSection(sec, ws, dayName) {
+  Array.from(sec.querySelectorAll('.slot-row,.slot-empty-hint')).forEach(e => e.remove());
+
+  const wd = getWeekData(ws);
+  const dayData = (wd.days && wd.days[dayName]) || { dueItems: [], todos: [], timeSlots: [] };
+  const slots = dayData.timeSlots || [];
+
+  if (slots.length === 0) {
+    const hint = el('div', { className: 'slot-empty-hint', textContent: '+ time slot' });
+    hint.addEventListener('click', () => {
+      const fresh = getWeekData(ws);
+      ensureDayData(fresh, dayName);
+      fresh.days[dayName].timeSlots.push({ id: uid(), time: '', text: '', done: false });
+      saveWeekData(ws, fresh);
+      renderScheduleSection(sec, ws, dayName);
+    });
+    sec.appendChild(hint);
+  } else {
+    slots.forEach(slot => {
+      const row = el('div', { className: 'slot-row' });
+      const cb = el('div', { className: `checkbox${slot.done?' checked':''}` });
+      cb.addEventListener('click', () => {
+        const fresh = getWeekData(ws);
+        ensureDayData(fresh, dayName);
+        fresh.days[dayName].timeSlots = fresh.days[dayName].timeSlots.map(s => s.id===slot.id ? {...s,done:!s.done} : s);
+        saveWeekData(ws, fresh);
+        renderScheduleSection(sec, ws, dayName);
+      });
+      const tInp = el('input', { className: `time-input${slot.done?' done':''}`, value: slot.time, placeholder: '9:00' });
+      tInp.addEventListener('input', () => {
+        const fresh = getWeekData(ws);
+        ensureDayData(fresh, dayName);
+        fresh.days[dayName].timeSlots = fresh.days[dayName].timeSlots.map(s => s.id===slot.id ? {...s,time:tInp.value} : s);
+        saveWeekData(ws, fresh);
+      });
+      const sInp = el('textarea', { className: `slot-text${slot.done?' done':''}`, value: slot.text, placeholder: 'Event…', rows: 1 });
+      autoGrowTextarea(sInp);
+      sInp.addEventListener('input', () => {
+        autoGrowTextarea(sInp);
+        const fresh = getWeekData(ws);
+        ensureDayData(fresh, dayName);
+        fresh.days[dayName].timeSlots = fresh.days[dayName].timeSlots.map(s => s.id===slot.id ? {...s,text:sInp.value} : s);
+        saveWeekData(ws, fresh);
+      });
+      const del = el('button', { className: 'slot-del', textContent: '×' });
+      del.addEventListener('click', () => {
+        const fresh = getWeekData(ws);
+        ensureDayData(fresh, dayName);
+        fresh.days[dayName].timeSlots = fresh.days[dayName].timeSlots.filter(s => s.id!==slot.id);
+        saveWeekData(ws, fresh);
+        renderScheduleSection(sec, ws, dayName);
+      });
+      row.append(cb, tInp, sInp, del);
+      sec.appendChild(row);
+    });
+  }
+}
+
+// ── Monthly View ──────────────────────────────────────────────────────────────
+function buildMonthlyView() {
+  const md = state.monthDate;
+  const year = md.getFullYear(), month = md.getMonth();
+  const firstDay = new Date(year, month, 1);
+  const lastDay  = new Date(year, month+1, 0);
+  let startDow = firstDay.getDay();
+  startDow = startDow===0 ? 6 : startDow-1;
+  const totalCells = Math.ceil((startDow+lastDay.getDate())/7)*7;
+
+  const wrapper = el('div', { className: 'monthly-view' });
+
+  // DOW header
+  const dowRow = el('div', { className: 'month-dow-header' });
+  FULL_DAYS.forEach(d => dowRow.appendChild(el('div', { className: 'month-dow-cell', textContent: d.slice(0,3) })));
+  wrapper.appendChild(dowRow);
+
+  // Weeks
+  const body = el('div', { className: 'month-body' });
+  for (let w=0; w<totalCells; w+=7) {
+    const weekRow = el('div', { className: 'month-week-row' });
+    for (let di=0; di<7; di++) {
+      const offset = w + di - startDow;
+      const d = new Date(year, month, 1 + offset);
+      const inMonth = d.getMonth()===month;
+      const cell = el('div', { className: `month-day-cell${!inMonth?' empty':''}${inMonth&&fmtDate(d)===fmtDate(state.today)?' is-today':''}` });
+      if (inMonth) {
+        cell.addEventListener('click', () => {
+          state.view = 'weekly';
+          state.weekStart = getWeekStart(d);
+          render();
+        });
+        const numEl = el('div', { className: 'month-day-num', textContent: d.getDate() });
+        cell.appendChild(numEl);
+        // Get todos
+        const ws = getWeekStart(d);
+        const dayIdx = (() => { const x=d.getDay(); return x===0?6:x-1; })();
+        const wd = getWeekData(ws);
+        const todos = (wd.days && wd.days[DAYS[dayIdx]]?.todos || []).filter(t => !t.done && t.text);
+        todos.slice(0,4).forEach(t => {
+          cell.appendChild(el('div', { className: 'month-task-chip', textContent: t.text }));
+        });
+        if (todos.length>4) cell.appendChild(el('div', { className: 'month-more', textContent: `+${todos.length-4} more` }));
+      }
+      weekRow.appendChild(cell);
+    }
+    body.appendChild(weekRow);
+  }
+  wrapper.appendChild(body);
+  return wrapper;
+}
+
+// ── Utility ───────────────────────────────────────────────────────────────────
+function autoSizeInput(input, minWidth = 120) {
+  input.style.width = `${minWidth}px`;
+  input.style.width = `${Math.max(minWidth, input.scrollWidth + 2)}px`;
+}
+
+function autoGrowTextarea(textarea) {
+  textarea.style.height = 'auto';
+  textarea.style.height = `${Math.max(textarea.scrollHeight, 22)}px`;
+}
+
+function el(tag, props={}) {
+  const e = document.createElement(tag);
+  Object.entries(props).forEach(([k,v]) => { e[k] = v; });
+  return e;
+}
+
+// ── Boot ──────────────────────────────────────────────────────────────────────
+render();
+</script>
+</body>
+</html>
